@@ -1,0 +1,94 @@
+name: Build JIT Inspector IPA
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-ipa:
+    runs-on: macos-14
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Select Xcode version
+        run: |
+          sudo xcode-select -switch /Applications/Xcode_15.0.app/Contents/Developer
+          xcodebuild -version
+
+      - name: Install dependencies
+        run: |
+          brew list xcbeautify &>/dev/null || brew install xcbeautify || true
+
+      - name: Build archive
+        run: |
+          xcodebuild \
+            -project JITInspector.xcodeproj \
+            -scheme JITInspector \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath ./build/JITInspector.xcarchive \
+            -sdk iphoneos \
+            CODE_SIGN_STYLE=Automatic \
+            CODE_SIGN_IDENTITY="" \
+            PROVISIONING_PROFILE="" \
+            archive | xcbeautify
+
+      - name: Export IPA
+        run: |
+          mkdir -p ./build/export
+
+          cat > ./build/export/ExportOptions.plist << 'EOF'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+              <key>method</key>
+              <string>ad-hoc</string>
+              <key>signingStyle</key>
+              <string>automatic</string>
+              <key>teamID</key>
+              <string></string>
+              <key>thinning</key>
+              <string>&lt;none&gt;</string>
+          </dict>
+          </plist>
+          EOF
+
+          xcodebuild \
+            -exportArchive \
+            -archivePath ./build/JITInspector.xcarchive \
+            -exportPath ./build/export \
+            -exportOptionsPlist ./build/export/ExportOptions.plist \
+            CODE_SIGN_STYLE=Automatic \
+            CODE_SIGN_IDENTITY="" \
+            PROVISIONING_PROFILE="" || true
+
+      - name: Locate IPA
+        id: locate-ipa
+        run: |
+          IPA_PATH=$(find ./build/export -name "*.ipa" | head -1)
+          if [ -z "$IPA_PATH" ]; then
+            echo "ipa_path=" >> $GITHUB_OUTPUT
+            echo "No IPA found"
+          else
+            echo "ipa_path=$IPA_PATH" >> $GITHUB_OUTPUT
+            echo "IPA found: $IPA_PATH"
+          fi
+
+      - name: Upload IPA artifact
+        if: steps.locate-ipa.outputs.ipa_path != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: JITInspector-ipa
+          path: ${{ steps.locate-ipa.outputs.ipa_path }}
+          retention-days: 30
+
+      - name: Show build output
+        run: |
+          ls -la ./build/export/ 2>/dev/null || echo "No export directory"

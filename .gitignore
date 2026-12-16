@@ -1,0 +1,40 @@
+# Xcode
+.build/
+DerivedData/
+*.xccheckout
+*.xcuserstate
+*.xcbkptlist
+*.xcmakefile
+*.xcscheme
+xcuserdata/
+.xcworkspace/
+.xcscmblueprint
+
+# Build artifacts
+*.ipa
+*.xcarchive
+*.app
+*.dSYM
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Swift
+*.swiftpm
+Package.resolved
+
+# CocoaPods
+Pods/
+
+# Carthage
+Carthage/Build/
+
+# Fastlane
+fastlane/report.xml
+fastlane/Preview.html
+fastlane/screenshots
+
+# Xcode 13+
+!*.xcscheme
