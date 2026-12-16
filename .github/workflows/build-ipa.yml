@@ -7,23 +7,21 @@ on:
     branches: [ main, master ]
   workflow_dispatch:
 
+permissions:
+  contents: read
+  actions: write
+
 jobs:
   build-ipa:
-    runs-on: macos-14
+    runs-on: macos-15
     timeout-minutes: 60
 
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Select Xcode version
-        run: |
-          sudo xcode-select -switch /Applications/Xcode_15.0.app/Contents/Developer
-          xcodebuild -version
-
-      - name: Install dependencies
-        run: |
-          brew list xcbeautify &>/dev/null || brew install xcbeautify || true
+      - name: Show Xcode version
+        run: xcodebuild -version
 
       - name: Build archive
         run: |
@@ -37,7 +35,7 @@ jobs:
             CODE_SIGN_STYLE=Automatic \
             CODE_SIGN_IDENTITY="" \
             PROVISIONING_PROFILE="" \
-            archive | xcbeautify
+            archive
 
       - name: Export IPA
         run: |
@@ -52,10 +50,8 @@ jobs:
               <string>ad-hoc</string>
               <key>signingStyle</key>
               <string>automatic</string>
-              <key>teamID</key>
-              <string></string>
               <key>thinning</key>
-              <string>&lt;none&gt;</string>
+              <string><none></string>
           </dict>
           </plist>
           EOF
