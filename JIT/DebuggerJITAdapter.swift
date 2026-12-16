@@ -1,14 +1,14 @@
 import Foundation
 
-/// 路径 B：LiveStore/TXM 同路径测试。
-/// 前置：LiveStore 已对本应用启用 JIT 附加（驻留脚本在跑）。
-/// 经 brk #0xf00d（x16=1，prepare region）请附加端逐页写出 RX 区，
+/// 路径 B：调试附加 JIT 测试（通用）。
+/// 前置：已用支持 JIT 的调试附加工具对本应用启用 JIT（附加端在处理断点协议）。
+/// 经通用 brk #0xf00d prepare-region 协议（x16=1）请附加端逐页写出 RX 区，
 /// 本地 vm_remap 可写别名写入机器码，同步 icache 后调用验 42。
 /// 未附加（CS_DEBUGGED 未置位）绝不发 brk——无人处理会 SIGTRAP 崩溃。
 /// 绝不发命令 0 (detach)，驻留会话必须保持。
-final class LiveStoreJITAdapter: JITTestProtocol {
-    let adapterName = "LiveStoreJITAdapter"
-    let preconditions = "先在 LiveStore 对本应用启用 JIT 附加，再打开本应用运行此测试"
+final class DebuggerJITAdapter: JITTestProtocol {
+    let adapterName = "DebuggerJITAdapter"
+    let preconditions = "先用支持 JIT 的调试附加工具对本应用启用 JIT，再打开本应用运行此测试"
     let knownLimitations = "CS_DEBUGGED 只证明当前或曾经被调试；prepare 成功且动态代码返回 42 才证明附加链路此刻可用。"
 
     func run() -> JITPathResult {
@@ -23,7 +23,7 @@ final class LiveStoreJITAdapter: JITTestProtocol {
             if signing.csDebugged == nil {
                 detail = "csops 失败（errno=\(signing.errorCode ?? -1)），无法确认附加状态，未发 brk"
             } else {
-                detail = "CS_DEBUGGED 未置位：先在 LiveStore 对本应用启用 JIT 附加，未发 brk"
+                detail = "CS_DEBUGGED 未置位：先用支持 JIT 的调试附加工具对本应用启用 JIT，未发 brk"
             }
             let stage = JITStageResult(status: .notTested, detail: detail)
             result.memoryAllocation = stage

@@ -25,7 +25,7 @@ int ji_csops_status(uint32_t *flagsOut) {
 }
 
 #if defined(__arm64__)
-// LiveStore 驻留脚本协议（universal.js）：
+// 通用调试附加 JIT 协议（brk #0xf00d prepare-region）：
 //   x16 = 命令号，1 = prepare region；x0 = addr（可 NULL），x1 = len；
 //   附加端逐页写后把 RX 地址写回 x0。绝不发送命令 0 (detach)。
 __attribute__((noinline, optnone, naked))

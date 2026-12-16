@@ -7,7 +7,7 @@ import Foundation
 final class NativeJITAdapter: JITTestProtocol {
     let adapterName = "NativeJITAdapter"
     let preconditions = "无附加前提；测当前签名/系统环境下能否独立创建可执行动态内存"
-    let knownLimitations = "普通侧载应用无 dynamic-codesigning entitlement；TXM 设备上 mprotect 的 EXECUTE 会被剥掉，预期 FAIL。此路径不证明 LiveStore 附加链路。"
+    let knownLimitations = "普通侧载应用无 dynamic-codesigning entitlement；TXM 设备上 mprotect 的 EXECUTE 会被剥掉，预期 FAIL。此路径不证明调试附加链路。"
 
     func run() -> JITPathResult {
         guard isARM64 else { return notSupportedResult() }

@@ -12,7 +12,7 @@ extern "C" {
 /// 成功返回 0 并写入 *flagsOut；失败返回 errno。
 int ji_csops_status(uint32_t *flagsOut);
 
-/// LiveStore 驻留脚本客户端：brk #0xf00d, x16=1 (prepare region)。
+/// 调试附加 JIT 客户端：通用 brk #0xf00d prepare-region 协议，x16=1。
 /// addr 可为 NULL（由附加端分配 RX 区），len 为字节数，返回 RX 地址。
 /// 前置条件：进程必须已被 debugger 附加（CS_DEBUGGED 置位），
 /// 否则 brk 无人处理会以 SIGTRAP 杀死进程。调用方必须先核实。

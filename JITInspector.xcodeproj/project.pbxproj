@@ -15,11 +15,13 @@
 		A100000B000000000000001 /* DebuggerInspector.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000C000000000000001 /* DebuggerInspector.swift */; };
 		A100000D000000000000001 /* JITTestProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000E000000000000001 /* JITTestProtocol.swift */; };
 		A100000F000000000000001 /* NativeJITAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000010000000000000001 /* NativeJITAdapter.swift */; };
-		A1000011000000000000001 /* LiveStoreJITAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000012000000000000001 /* LiveStoreJITAdapter.swift */; };
+		A1000011000000000000001 /* DebuggerJITAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000012000000000000001 /* DebuggerJITAdapter.swift */; };
 		A1000013000000000000001 /* DiagnosticLogger.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000014000000000000001 /* DiagnosticLogger.swift */; };
 		A1000015000000000000001 /* JITInspectorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000016000000000000001 /* JITInspectorTests.swift */; };
 		A1000017000000000000001 /* XCTest.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A1000018000000000000001 /* XCTest.framework */; };
 		A100003800000000000001 /* JITNative.c in Sources */ = {isa = PBXBuildFile; fileRef = A100003900000000000001 /* JITNative.c */; };
+		A100004000000000000001 /* AboutView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100004100000000000001 /* AboutView.swift */; };
+		A100004200000000000001 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A100004300000000000001 /* Assets.xcassets */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -31,7 +33,7 @@
 		A100000C000000000000001 /* DebuggerInspector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DebuggerInspector.swift; sourceTree = "<group>"; };
 		A100000E000000000000001 /* JITTestProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JITTestProtocol.swift; sourceTree = "<group>"; };
 		A1000010000000000000001 /* NativeJITAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeJITAdapter.swift; sourceTree = "<group>"; };
-		A1000012000000000000001 /* LiveStoreJITAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveStoreJITAdapter.swift; sourceTree = "<group>"; };
+		A1000012000000000000001 /* DebuggerJITAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DebuggerJITAdapter.swift; sourceTree = "<group>"; };
 		A1000014000000000000001 /* DiagnosticLogger.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiagnosticLogger.swift; sourceTree = "<group>"; };
 		A1000016000000000000001 /* JITInspectorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JITInspectorTests.swift; sourceTree = "<group>"; };
 		A1000018000000000000001 /* XCTest.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = XCTest.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS.sdk/Developer/Library/Frameworks/XCTest.framework; sourceTree = DEVELOPER_DIR; };
@@ -41,6 +43,8 @@
 		A100003900000000000001 /* JITNative.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = JITNative.c; sourceTree = "<group>"; };
 		A100003A000000000000001 /* JITNative.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = JITNative.h; sourceTree = "<group>"; };
 		A100003B000000000000001 /* JITInspector-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "JITInspector-Bridging-Header.h"; sourceTree = "<group>"; };
+		A100004100000000000001 /* AboutView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AboutView.swift; sourceTree = "<group>"; };
+		A100004300000000000001 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -69,6 +73,7 @@
 				A1000023000000000000001 /* Core */,
 				A1000024000000000000001 /* JIT */,
 				A1000025000000000000001 /* Diagnostics */,
+				A100004300000000000001 /* Assets.xcassets */,
 				A100001F000000000000001 /* JITInspector */,
 				A1000020000000000000001 /* JITInspectorTests */,
 				A1000021000000000000001 /* Products */,
@@ -106,6 +111,7 @@
 				A1000002000000000000001 /* InspectorApp.swift */,
 				A1000004000000000000001 /* ContentView.swift */,
 				A1000006000000000000001 /* InspectorViewModel.swift */,
+				A100004100000000000001 /* AboutView.swift */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -128,7 +134,7 @@
 			children = (
 				A100000E000000000000001 /* JITTestProtocol.swift */,
 				A1000010000000000000001 /* NativeJITAdapter.swift */,
-				A1000012000000000000001 /* LiveStoreJITAdapter.swift */,
+				A1000012000000000000001 /* DebuggerJITAdapter.swift */,
 			);
 			path = JIT;
 			sourceTree = "<group>";
@@ -223,6 +229,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A100004200000000000001 /* Assets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -248,9 +255,10 @@
 				A100000B000000000000001 /* DebuggerInspector.swift in Sources */,
 				A100000D000000000000001 /* JITTestProtocol.swift in Sources */,
 				A100000F000000000000001 /* NativeJITAdapter.swift in Sources */,
-				A1000011000000000000001 /* LiveStoreJITAdapter.swift in Sources */,
+				A1000011000000000000001 /* DebuggerJITAdapter.swift in Sources */,
 				A1000013000000000000001 /* DiagnosticLogger.swift in Sources */,
 				A100003800000000000001 /* JITNative.c in Sources */,
+				A100004000000000000001 /* AboutView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -393,6 +401,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = NO;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				INFOPLIST_FILE = JITInspector/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.5;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -415,6 +424,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = NO;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				INFOPLIST_FILE = JITInspector/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.5;
 				LD_RUNPATH_SEARCH_PATHS = (

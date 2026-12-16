@@ -11,10 +11,13 @@ struct ContentView: View {
                 pathSection(title: "路径 A：独立 JIT 测试",
                             footer: "mmap RW → mprotect RX，执行前核实 EXECUTE 真在。TXM 设备预期 FAIL（执行位被剥），不会崩溃。",
                             result: viewModel.nativeJIT)
-                pathSection(title: "路径 B：LiveStore / TXM JIT 测试",
-                            footer: "先在 LiveStore 对本应用启用 JIT 附加，再运行。未附加时不发 brk，报 NOT_TESTED。",
-                            result: viewModel.liveStoreJIT)
+                pathSection(title: "路径 B：调试附加 JIT 测试",
+                            footer: "先用支持 JIT 的调试附加工具对本应用启用 JIT，再打开本应用运行此测试。未附加时不发 brk，报 NOT_TESTED。",
+                            result: viewModel.debuggerJIT)
                 actionsSection
+                Section {
+                    NavigationLink("关于") { AboutView(snapshot: viewModel.snapshot) }
+                }
                 logsSection
             }
             .navigationTitle("JIT 检测")
@@ -135,7 +138,7 @@ struct ContentView: View {
             Button("完整诊断") { viewModel.runFullDiagnostic() }
             Button("Debugger 诊断") { viewModel.runDebuggerDiagnostics() }
             Button("独立 JIT 测试（路径 A）") { viewModel.runNativeJITTest() }
-            Button("LiveStore / TXM JIT 测试（路径 B）") { viewModel.runLiveStoreJITTest() }
+            Button("调试附加 JIT 测试（路径 B）") { viewModel.runDebuggerJITTest() }
             Button("导出 JSON 报告") { viewModel.exportReport() }
             if viewModel.isRunning {
                 HStack(spacing: 8) {

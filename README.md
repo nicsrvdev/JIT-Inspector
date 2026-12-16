@@ -11,20 +11,20 @@
 
 1. **Debugger 附加证据**：`csops(getpid(), CS_OPS_STATUS)` 查 `CS_DEBUGGED`（0x10000000），显示原始 flags 与已知位解码；Mach 异常端口诊断只作补充证据。`CS_DEBUGGED` 只证明当前或曾经被调试，不等于 debugger 此刻仍连接；无附加握手时综合证据永不显示 Confirmed。
 2. **路径 A 独立 JIT**：mmap RW → 写 ARM64 测试代码（`mov x0, #42; ret`）→ mprotect RX → `vm_region_64` 核实当前保护真含 EXECUTE → 同步指令缓存 → 调用验返回值 42。TXM 设备上执行位会被剥掉，此时报 FAIL 且不跳转，不会崩溃。内存分配成功不等于 JIT 成功。
-3. **路径 B LiveStore / TXM JIT**：经 LiveStore 驻留脚本协议 `brk #0xf00d`（x16=1，prepare region）请附加端逐页写出 RX 区，本地 `vm_remap` 可写别名写入机器码，同步缓存后调用验 42。未附加（`CS_DEBUGGED` 未置位）时绝不发 brk，报 `NOT_TESTED`。
+3. **路径 B 调试附加 JIT**：经通用 `brk #0xf00d` prepare-region 协议（x16=1）请支持 JIT 的调试附加端逐页写出 RX 区，本地 `vm_remap` 可写别名写入机器码，同步缓存后调用验 42。未附加（`CS_DEBUGGED` 未置位）时绝不发 brk，报 `NOT_TESTED`。
 
 结果状态只用 `PASS`、`FAIL`、`UNKNOWN`、`NOT_SUPPORTED`、`NOT_TESTED`；每阶段保留详情与错误码；可导出 snake_case JSON 报告（两条路径分别记录）。
 
 ## 用法（真机）
 
-1. 在 LiveStore 中侧载本 IPA。
+1. 用任意侧载工具安装本 IPA。
 2. 未启用 JIT 时打开应用跑「完整诊断」：预期 `CS_DEBUGGED` Not Set、路径 A 在 TXM 设备 FAIL（execute stripped）不崩溃、路径 B `NOT_TESTED`。
-3. 在 LiveStore 对本应用启用 JIT 附加后，再打开应用跑路径 B：预期 `CS_DEBUGGED` Set、prepare 返回 RX 区、动态代码返回 42（PASS）。
+3. 先用支持 JIT 的调试附加工具对本应用启用 JIT，再打开应用跑路径 B：预期 `CS_DEBUGGED` Set、prepare 返回 RX 区、动态代码返回 42（PASS）。
 4. 需要留档时点「导出 JSON 报告」。
 
 ## 构建
 
-推送到 `main` 或手动触发 GitHub Actions（macos-15）：未签名构建 iphoneos app，手工打包 `Payload/*.app` 为 IPA 上传 artifact（`JITInspector-ipa`），构建号为 Actions run number。IPA 未签名，需经 LiveStore 等侧载工具签名安装。
+推送到 `main` 或手动触发 GitHub Actions（macos-15）：未签名构建 iphoneos app，手工打包 `Payload/*.app` 为 IPA 上传 artifact（`JITInspector-ipa`），构建号为 Actions run number。IPA 未签名，需经侧载工具签名安装。
 
 本地构建：Xcode 15+ 打开 `JITInspector.xcodeproj`，选择真机目标运行。
 
@@ -33,7 +33,7 @@
 ```
 App/          SwiftUI 入口、主界面、视图模型
 Core/         进程信息、csops 检测、Mach 诊断、C 桥（JITNative）
-JIT/          状态模型、路径 A 独立测试、路径 B LiveStore/TXM 测试
+JIT/          状态模型、路径 A 独立测试、路径 B 调试附加测试
 Diagnostics/  日志与 JSON 报告
 Tests/        单元测试
 JITInspector/ Info.plist
@@ -44,3 +44,7 @@ JITInspector/ Info.plist
 - 只检测自身进程，不发起附加、不修改其他进程或系统设置。
 - 不预设 macOS `MAP_JIT` / `pthread_jit_write_protect_np()` 在 iOS 侧载环境可用；普通侧载应用无 dynamic-codesigning entitlement。
 - 模拟器结果（`NOT_SUPPORTED`）不能替代真机验收。
+
+## 作者与许可证
+
+作者 nicsrvdev，MIT 许可证（见 LICENSE）。仓库：https://github.com/nicsrvdev/JIT-Inspector

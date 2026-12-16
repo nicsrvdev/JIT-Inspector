@@ -56,7 +56,7 @@ struct TestReport: Codable {
     let attachmentHandshake: String
     let combinedAttachmentEvidence: String
     let nativeJIT: JITPathResult
-    let liveStoreJIT: JITPathResult
+    let debuggerJIT: JITPathResult
     let notes: String
 
     struct MachReport: Codable {
@@ -89,7 +89,7 @@ struct TestReport: Codable {
         case attachmentHandshake = "attachment_handshake"
         case combinedAttachmentEvidence = "combined_attachment_evidence"
         case nativeJIT = "native_jit"
-        case liveStoreJIT = "livestore_jit"
+        case debuggerJIT = "debugger_jit"
         case notes
     }
 }
@@ -100,7 +100,7 @@ enum TestReportGenerator {
                          mach: MachDiagnosticsResult,
                          combinedEvidence: String,
                          nativeJIT: JITPathResult,
-                         liveStoreJIT: JITPathResult) -> TestReport {
+                         debuggerJIT: JITPathResult) -> TestReport {
         TestReport(
             timestamp: snapshot.timestamp,
             iosVersion: snapshot.iosVersion,
@@ -119,7 +119,7 @@ enum TestReportGenerator {
             attachmentHandshake: "NOT_AVAILABLE",
             combinedAttachmentEvidence: combinedEvidence,
             nativeJIT: nativeJIT,
-            liveStoreJIT: liveStoreJIT,
+            debuggerJIT: debuggerJIT,
             notes: "CS_DEBUGGED 不等于 debugger 实时连接；内存分配成功不等于 JIT 成功；两条路径分别报告。"
         )
     }
@@ -150,7 +150,7 @@ extension TestReport {
         try container.encode(attachmentHandshake, forKey: .attachmentHandshake)
         try container.encode(combinedAttachmentEvidence, forKey: .combinedAttachmentEvidence)
         try container.encode(nativeJIT, forKey: .nativeJIT)
-        try container.encode(liveStoreJIT, forKey: .liveStoreJIT)
+        try container.encode(debuggerJIT, forKey: .debuggerJIT)
         try container.encode(notes, forKey: .notes)
     }
 }

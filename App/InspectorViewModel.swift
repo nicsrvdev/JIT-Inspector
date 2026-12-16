@@ -11,26 +11,26 @@ final class InspectorViewModel: ObservableObject {
     /// 综合附加证据：无握手永不 Confirmed。
     @Published var combinedEvidence = "Not Detected"
     @Published var nativeJIT = NativeJITAdapter().baseResult()
-    @Published var liveStoreJIT = LiveStoreJITAdapter().baseResult()
+    @Published var debuggerJIT = DebuggerJITAdapter().baseResult()
     @Published var isRunning = false
     @Published var reportFileURL: URL?
     @Published var showingShareSheet = false
     @Published var logLines: [String] = []
 
     func runFullDiagnostic() {
-        perform(native: true, liveStore: true)
+        perform(native: true, debugger: true)
     }
 
     func runDebuggerDiagnostics() {
-        perform(native: false, liveStore: false)
+        perform(native: false, debugger: false)
     }
 
     func runNativeJITTest() {
-        perform(native: true, liveStore: false)
+        perform(native: true, debugger: false)
     }
 
-    func runLiveStoreJITTest() {
-        perform(native: false, liveStore: true)
+    func runDebuggerJITTest() {
+        perform(native: false, debugger: true)
     }
 
     func exportReport() {
@@ -42,7 +42,7 @@ final class InspectorViewModel: ObservableObject {
             mach: machDiagnostics ?? DebuggerInspector.inspect(),
             combinedEvidence: combinedEvidence,
             nativeJIT: nativeJIT,
-            liveStoreJIT: liveStoreJIT)
+            debuggerJIT: debuggerJIT)
         guard let json = TestReportGenerator.jsonString(from: report),
               let docs = FileManager.default.urls(
                 for: .documentDirectory, in: .userDomainMask).first else {
@@ -64,18 +64,18 @@ final class InspectorViewModel: ObservableObject {
 
     // MARK: - 私有
 
-    private func perform(native: Bool, liveStore: Bool) {
+    private func perform(native: Bool, debugger: Bool) {
         guard !isRunning else { return }
         isRunning = true
         Task.detached(priority: .userInitiated) {
             let before = Self.collectEvidence()
             let nativeResult = native ? NativeJITAdapter().run() : nil
-            let liveResult = liveStore ? LiveStoreJITAdapter().run() : nil
+            let debuggerResult = debugger ? DebuggerJITAdapter().run() : nil
             let after = Self.collectEvidence()
             await MainActor.run {
                 self.apply(before)
                 if let nativeResult { self.nativeJIT = nativeResult }
-                if let liveResult { self.liveStoreJIT = liveResult }
+                if let debuggerResult { self.debuggerJIT = debuggerResult }
                 self.apply(after)
                 self.isRunning = false
                 self.refreshLogs()

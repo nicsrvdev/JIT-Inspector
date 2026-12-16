@@ -38,7 +38,7 @@ final class JITInspectorTests: XCTestCase {
 
     func testAdaptersStartNotTested() {
         XCTAssertEqual(NativeJITAdapter().baseResult().dynamicExecution.status, .notTested)
-        XCTAssertEqual(LiveStoreJITAdapter().baseResult().dynamicExecution.status, .notTested)
+        XCTAssertEqual(DebuggerJITAdapter().baseResult().dynamicExecution.status, .notTested)
     }
 
     func testReportJSONSnakeCase() throws {
@@ -48,12 +48,12 @@ final class JITInspectorTests: XCTestCase {
             mach: MachDiagnosticsResult(kernReturn: 0, portCount: 0, validPortCount: 0, detail: ""),
             combinedEvidence: "Not Detected",
             nativeJIT: NativeJITAdapter().baseResult(),
-            liveStoreJIT: LiveStoreJITAdapter().baseResult())
+            debuggerJIT: DebuggerJITAdapter().baseResult())
         let json = try XCTUnwrap(TestReportGenerator.jsonString(from: report))
         XCTAssertTrue(json.contains("\"ios_version\""))
         XCTAssertTrue(json.contains("\"cs_debugged\""))
         XCTAssertTrue(json.contains("\"native_jit\""))
-        XCTAssertTrue(json.contains("\"livestore_jit\""))
+        XCTAssertTrue(json.contains("\"debugger_jit\""))
         XCTAssertTrue(json.contains("\"dynamic_execution\""))
     }
 }
