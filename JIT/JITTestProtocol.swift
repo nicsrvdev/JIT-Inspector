@@ -125,10 +125,16 @@ extension JITTestProtocol {
     }
 }
 
-/// 测试机器码：mov x0, #42; ret
+/// 测试机器码：mov w0, #42; ret
+/// MOVZ W0, #imm 编码为 0x5280_0000 | imm << 5，由期望值
+/// 推导，避免手写立即数错位（曾写 0x5280_0800 = mov w0, #64，
+/// 真机动态执行返回 64）。
 enum ARM64TestCode {
-    static let words: [UInt32] = [0x5280_0800, 0xD65F_03C0]
     static let expectedReturn = 42
+    static let words: [UInt32] = [
+        0x5280_0000 | UInt32(expectedReturn) << 5,
+        0xD65F_03C0 // ret
+    ]
 
     static func write(to ptr: UnsafeMutableRawPointer) {
         words.withUnsafeBufferPointer { buffer in

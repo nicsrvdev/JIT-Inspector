@@ -28,6 +28,14 @@ final class JITInspectorTests: XCTestCase {
         XCTAssertEqual(JITTestStatus.notTested.rawValue, "NOT_TESTED")
     }
 
+    func testARM64TestCodeEncoding() {
+        // mov w0, #42 = 0x5280_0540；ret = 0xD65F_03C0。
+        // 立即数位于 bits[20:5]，解码须与期望返回值一致。
+        XCTAssertEqual(ARM64TestCode.words, [0x5280_0540, 0xD65F_03C0])
+        let immediate = (ARM64TestCode.words[0] >> 5) & 0xFFFF
+        XCTAssertEqual(Int(immediate), ARM64TestCode.expectedReturn)
+    }
+
     func testAdaptersStartNotTested() {
         XCTAssertEqual(NativeJITAdapter().baseResult().dynamicExecution.status, .notTested)
         XCTAssertEqual(LiveStoreJITAdapter().baseResult().dynamicExecution.status, .notTested)
