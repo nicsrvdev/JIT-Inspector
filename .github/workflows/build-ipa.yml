@@ -2,19 +2,16 @@ name: Build JIT Inspector IPA
 
 on:
   push:
-    branches: [ main, master ]
-  pull_request:
-    branches: [ main, master ]
+    branches: [ main ]
   workflow_dispatch:
 
 permissions:
   contents: read
-  actions: write
 
 jobs:
   build-ipa:
     runs-on: macos-15
-    timeout-minutes: 60
+    timeout-minutes: 30
 
     steps:
       - name: Checkout code
@@ -23,68 +20,41 @@ jobs:
       - name: Show Xcode version
         run: xcodebuild -version
 
-      - name: Build archive
+      - name: Build unsigned app
         run: |
+          set -euo pipefail
           xcodebuild \
             -project JITInspector.xcodeproj \
             -scheme JITInspector \
             -configuration Release \
-            -destination 'generic/platform=iOS' \
-            -archivePath ./build/JITInspector.xcarchive \
             -sdk iphoneos \
-            CODE_SIGN_STYLE=Automatic \
-            CODE_SIGN_IDENTITY="" \
-            PROVISIONING_PROFILE="" \
-            archive
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath ./build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} \
+            build
 
-      - name: Export IPA
+      - name: Package IPA
         run: |
-          mkdir -p ./build/export
-
-          cat > ./build/export/ExportOptions.plist << 'EOF'
-          <?xml version="1.0" encoding="UTF-8"?>
-          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-          <plist version="1.0">
-          <dict>
-              <key>method</key>
-              <string>ad-hoc</string>
-              <key>signingStyle</key>
-              <string>automatic</string>
-              <key>thinning</key>
-              <string><none></string>
-          </dict>
-          </plist>
-          EOF
-
-          xcodebuild \
-            -exportArchive \
-            -archivePath ./build/JITInspector.xcarchive \
-            -exportPath ./build/export \
-            -exportOptionsPlist ./build/export/ExportOptions.plist \
-            CODE_SIGN_STYLE=Automatic \
-            CODE_SIGN_IDENTITY="" \
-            PROVISIONING_PROFILE="" || true
-
-      - name: Locate IPA
-        id: locate-ipa
-        run: |
-          IPA_PATH=$(find ./build/export -name "*.ipa" | head -1)
-          if [ -z "$IPA_PATH" ]; then
-            echo "ipa_path=" >> $GITHUB_OUTPUT
-            echo "No IPA found"
-          else
-            echo "ipa_path=$IPA_PATH" >> $GITHUB_OUTPUT
-            echo "IPA found: $IPA_PATH"
-          fi
+          set -euo pipefail
+          APP_PATH=$(find ./build/DerivedData/Build/Products/Release-iphoneos -maxdepth 1 -name '*.app' | head -1)
+          test -n "$APP_PATH"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion ${{ github.run_number }}" "$APP_PATH/Info.plist"
+          mkdir -p ./build/Payload
+          cp -R "$APP_PATH" ./build/Payload/
+          cd ./build
+          zip -qry "JITInspector-1.0-${{ github.run_number }}.ipa" Payload
+          ls -la ./*.ipa
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' Payload/*.app/Info.plist
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Payload/*.app/Info.plist
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' Payload/*.app/Info.plist
+          /usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' Payload/*.app/Info.plist || echo 'MinimumOSVersion key absent in Info.plist'
 
       - name: Upload IPA artifact
-        if: steps.locate-ipa.outputs.ipa_path != ''
         uses: actions/upload-artifact@v4
         with:
           name: JITInspector-ipa
-          path: ${{ steps.locate-ipa.outputs.ipa_path }}
+          path: ./build/*.ipa
           retention-days: 30
-
-      - name: Show build output
-        run: |
-          ls -la ./build/export/ 2>/dev/null || echo "No export directory"
+          if-no-files-found: error

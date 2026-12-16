@@ -1,182 +1,122 @@
-import SwiftUI
 import Foundation
+import SwiftUI
 
-/// 主视图模型：编排所有检测逻辑，驱动 UI 状态更新
+/// 编排检测：Debugger 证据与两条 JIT 路径独立报告，互不替代。
+/// 每次运行都重新采集，不缓存上次结果冒充本次。
+@MainActor
 final class InspectorViewModel: ObservableObject {
+    @Published var snapshot = ProcessInfoProvider.current()
+    @Published var codeSigning: CodeSigningResult?
+    @Published var machDiagnostics: MachDiagnosticsResult?
+    /// 综合附加证据：无握手永不 Confirmed。
+    @Published var combinedEvidence = "Not Detected"
+    @Published var nativeJIT = NativeJITAdapter().baseResult()
+    @Published var liveStoreJIT = LiveStoreJITAdapter().baseResult()
+    @Published var isRunning = false
+    @Published var reportFileURL: URL?
+    @Published var showingShareSheet = false
+    @Published var logLines: [String] = []
 
-    // MARK: - 已发布状态
-    @Published var processInfo: ProcessInfo = ProcessInfoProvider.current()
-    @Published var codeSigning: CodeSigningResult = CodeSigningResult(rawFlags: 0, csDebugged: false, errorCode: nil)
-    @Published var machDiagnostics: MachDiagnosticsResult = MachDiagnosticsResult(taskPortValid: false, exceptionPortsReadable: false, display: "Not Tested")
-    @Published var attachmentHandshake: String = "Not Available"
-    @Published var combinedAttachmentEvidence: String = "Not Detected"
-
-    @Published var jit: JITDisplayState = JITDisplayState()
-    @Published var isRunning: Bool = false
-
-    @Published var showingReport: Bool = false
-    @Published var reportJSON: String?
-    @Published var showingShareSheet: Bool = false
-    @Published var reportFileURL: URL = URL(fileURLWithPath: "")
-
-    // MARK: - 日志
-    var recentLogs: [String] {
-        DiagnosticLogger.shared.recentLogs(limit: 30)
-    }
-
-    // MARK: - 完整诊断
     func runFullDiagnostic() {
-        isRunning = true
-        DiagnosticLogger.shared.info("开始完整诊断")
-
-        // 1. 进程信息
-        processInfo = ProcessInfoProvider.current()
-        DiagnosticLogger.shared.info("PID: \(processInfo.pid), Bundle ID: \(processInfo.bundleID)")
-
-        // 2. 代码签名
-        codeSigning = CodeSigningInspector.inspect()
-        DiagnosticLogger.shared.info("CS_DEBUGGED: \(codeSigning.csDebuggedDisplay), Flags: 0x\(String(format: "%08X", codeSigning.rawFlags))")
-
-        // 3. Mach 诊断
-        machDiagnostics = DebuggerInspector.inspect()
-        DiagnosticLogger.shared.info("Mach 诊断: \(machDiagnostics.display)")
-
-        // 4. 附加握手（当前无可靠实时附加端）
-        attachmentHandshake = "Not Available"
-        DiagnosticLogger.shared.warning("附加握手: 不可用（无可信的附加端配合）")
-
-        // 5. 综合附加证据
-        combinedAttachmentEvidence = computeCombinedAttachmentEvidence()
-        DiagnosticLogger.shared.info("综合附加证据: \(combinedAttachmentEvidence)")
-
-        // 6. 独立 JIT 测试
-        let nativeAdapter = NativeJITAdapter()
-        let jitResult = nativeAdapter.run()
-        updateJITDisplay(from: jitResult, adapterName: nativeAdapter.adapterName)
-
-        // 7. 生成 JSON 报告
-        generateReport(adapterName: nativeAdapter.adapterName, jitResult: jitResult)
-
-        isRunning = false
-        DiagnosticLogger.shared.info("完整诊断结束")
+        perform(native: true, liveStore: true)
     }
 
-    // MARK: - 仅运行 Debugger 诊断
     func runDebuggerDiagnostics() {
-        isRunning = true
-        DiagnosticLogger.shared.info("开始 Debugger 诊断")
-
-        codeSigning = CodeSigningInspector.inspect()
-        machDiagnostics = DebuggerInspector.inspect()
-        attachmentHandshake = "Not Available"
-        combinedAttachmentEvidence = computeCombinedAttachmentEvidence()
-
-        DiagnosticLogger.shared.info("Debugger 诊断结束")
-        isRunning = false
+        perform(native: false, liveStore: false)
     }
 
-    // MARK: - 仅运行独立 JIT 测试
     func runNativeJITTest() {
-        isRunning = true
-        DiagnosticLogger.shared.info("开始独立 JIT 测试")
-
-        let nativeAdapter = NativeJITAdapter()
-        let jitResult = nativeAdapter.run()
-        updateJITDisplay(from: jitResult, adapterName: nativeAdapter.adapterName)
-        generateReport(adapterName: nativeAdapter.adapterName, jitResult: jitResult)
-
-        DiagnosticLogger.shared.info("独立 JIT 测试结束")
-        isRunning = false
+        perform(native: true, liveStore: false)
     }
 
-    // MARK: - 运行 LiveStore 兼容测试
-    func runLiveStoreCompatibleTest() {
-        isRunning = true
-        DiagnosticLogger.shared.info("开始 LiveStore 兼容测试")
-
-        let liveStoreAdapter = LiveStoreJITAdapter()
-        let jitResult = liveStoreAdapter.run()
-        updateJITDisplay(from: jitResult, adapterName: liveStoreAdapter.adapterName)
-        generateReport(adapterName: liveStoreAdapter.adapterName, jitResult: jitResult)
-
-        DiagnosticLogger.shared.warning("LiveStore 适配器未集成，返回 NOT_TESTED")
-        isRunning = false
-    }
-
-    // MARK: - 私有辅助
-
-    private func computeCombinedAttachmentEvidence() -> String {
-        // 没有可靠实时证据时，不得显示“Debugger Connected”
-        if codeSigning.csDebugged {
-            return "Evidence Found"
-        }
-        return "Not Detected"
-    }
-
-    private func updateJITDisplay(from result: NativeJITResult, adapterName: String) {
-        jit.memoryAllocation = result.memoryAllocation.status.rawValue
-        jit.memoryWrite = result.memoryWrite.status.rawValue
-        jit.protectionTransition = result.protectionTransition.status.rawValue
-        jit.instructionCacheSync = result.instructionCacheSync.status.rawValue
-        jit.dynamicExecution = result.dynamicExecution.status.rawValue
-        jit.expectedReturnValue = String(result.expectedReturnValue)
-        jit.actualReturnValue = result.actualReturnValue.map { String($0) } ?? "—"
-        jit.systemErrorDomain = result.systemErrorDomain
-        jit.systemErrorCode = result.systemErrorCode.map { String($0) }
-        jit.failureStage = result.failureStage
-    }
-
-    private func generateReport(adapterName: String, jitResult: NativeJITResult) {
-        let report = TestReportGenerator.generate(
-            processInfo: processInfo,
-            codeSigning: codeSigning,
-            machDiagnostics: machDiagnostics.display,
-            attachmentHandshake: attachmentHandshake,
-            jitResult: jitResult,
-            adapterName: adapterName
-        )
-
-        if let json = TestReportGenerator.jsonString(from: report) {
-            reportJSON = json
-            saveReportToFile(json)
-            DiagnosticLogger.shared.info("JSON 报告已生成")
-        }
-    }
-
-    private func saveReportToFile(_ json: String) {
-        let fileManager = FileManager.default
-        guard let docsDir = fileManager.urls(for: .documentDirectory, in: .userDomainMask).first else { return }
-        let fileURL = docsDir.appendingPathComponent("JITInspector_Report.json")
-        do {
-            try json.write(to: fileURL, atomically: true, encoding: .utf8)
-            reportFileURL = fileURL
-            DiagnosticLogger.shared.info("报告已保存: \(fileURL.path)")
-        } catch {
-            DiagnosticLogger.shared.error("保存报告失败: \(error)")
-        }
+    func runLiveStoreJITTest() {
+        perform(native: false, liveStore: true)
     }
 
     func exportReport() {
-        guard reportJSON != nil else { return }
-        showingShareSheet = true
+        guard !isRunning else { return }
+        snapshot = ProcessInfoProvider.current()
+        let report = TestReportGenerator.generate(
+            snapshot: snapshot,
+            codeSigning: codeSigning ?? CodeSigningInspector.inspect(),
+            mach: machDiagnostics ?? DebuggerInspector.inspect(),
+            combinedEvidence: combinedEvidence,
+            nativeJIT: nativeJIT,
+            liveStoreJIT: liveStoreJIT)
+        guard let json = TestReportGenerator.jsonString(from: report),
+              let docs = FileManager.default.urls(
+                for: .documentDirectory, in: .userDomainMask).first else {
+            DiagnosticLogger.shared.error("JSON 报告生成失败")
+            refreshLogs()
+            return
+        }
+        let url = docs.appendingPathComponent("JITInspector_Report.json")
+        do {
+            try json.write(to: url, atomically: true, encoding: .utf8)
+            reportFileURL = url
+            showingShareSheet = true
+            DiagnosticLogger.shared.info("JSON 报告已生成")
+        } catch {
+            DiagnosticLogger.shared.error("报告保存失败：\(error)")
+        }
+        refreshLogs()
+    }
+
+    // MARK: - 私有
+
+    private func perform(native: Bool, liveStore: Bool) {
+        guard !isRunning else { return }
+        isRunning = true
+        Task.detached(priority: .userInitiated) {
+            let before = Self.collectEvidence()
+            let nativeResult = native ? NativeJITAdapter().run() : nil
+            let liveResult = liveStore ? LiveStoreJITAdapter().run() : nil
+            let after = Self.collectEvidence()
+            await MainActor.run {
+                self.apply(before)
+                if let nativeResult { self.nativeJIT = nativeResult }
+                if let liveResult { self.liveStoreJIT = liveResult }
+                self.apply(after)
+                self.isRunning = false
+                self.refreshLogs()
+            }
+        }
+    }
+
+    private struct Evidence {
+        let snapshot: ProcessSnapshot
+        let signing: CodeSigningResult
+        let mach: MachDiagnosticsResult
+        let combined: String
+    }
+
+    private nonisolated static func collectEvidence() -> Evidence {
+        let snapshot = ProcessInfoProvider.current()
+        let signing = CodeSigningInspector.inspect()
+        let mach = DebuggerInspector.inspect()
+        let combined: String
+        switch signing.csDebugged {
+        case .some(true): combined = "Evidence Found"
+        case .some(false): combined = "Not Detected"
+        case .none: combined = "Unknown"
+        }
+        DiagnosticLogger.shared.info(
+            "PID=\(snapshot.pid) flags=\(signing.flagsHex) CS_DEBUGGED=\(signing.csDebuggedDisplay) Mach=\(mach.display) 综合=\(combined)")
+        return Evidence(snapshot: snapshot, signing: signing, mach: mach, combined: combined)
+    }
+
+    private func apply(_ evidence: Evidence) {
+        snapshot = evidence.snapshot
+        codeSigning = evidence.signing
+        machDiagnostics = evidence.mach
+        combinedEvidence = evidence.combined
+    }
+
+    private func refreshLogs() {
+        logLines = DiagnosticLogger.shared.recentLogs(limit: 30)
     }
 }
 
-/// JIT 显示状态
-struct JITDisplayState {
-    var memoryAllocation: String = JITTestStatus.notTested.rawValue
-    var memoryWrite: String = JITTestStatus.notTested.rawValue
-    var protectionTransition: String = JITTestStatus.notTested.rawValue
-    var instructionCacheSync: String = JITTestStatus.notTested.rawValue
-    var dynamicExecution: String = JITTestStatus.notTested.rawValue
-    var expectedReturnValue: String = "—"
-    var actualReturnValue: String = "—"
-    var systemErrorDomain: String?
-    var systemErrorCode: String?
-    var failureStage: String?
-}
-
-// MARK: - 分享表（用于导出 JSON）
 struct ShareSheet: UIViewControllerRepresentable {
     let items: [Any]
 
@@ -184,5 +124,5 @@ struct ShareSheet: UIViewControllerRepresentable {
         UIActivityViewController(activityItems: items, applicationActivities: nil)
     }
 
-    func updateUIViewController(_ uiViewController: UIActivityViewController, context: Context) {}
+    func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
 }

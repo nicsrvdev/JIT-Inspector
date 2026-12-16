@@ -3,27 +3,24 @@ import XCTest
 
 final class JITInspectorTests: XCTestCase {
 
-    func testProcessInfoProvider() {
+    func testProcessSnapshot() {
         let info = ProcessInfoProvider.current()
         XCTAssertGreaterThan(info.pid, 0)
         XCTAssertFalse(info.bundleID.isEmpty)
-        XCTAssertFalse(info.iosVersion.isEmpty)
         XCTAssertFalse(info.architecture.isEmpty)
-        XCTAssertFalse(info.timestamp.isEmpty)
     }
 
-    func testCodeSigningInspectorReturnsResult() {
-        let result = CodeSigningInspector.inspect()
-        // csDebuggedDisplay 应为 "Set"、"Not Set" 或 "Unknown"
-        XCTAssertTrue(["Set", "Not Set", "Unknown"].contains(result.csDebuggedDisplay))
+    func testCodeSigningConstants() {
+        XCTAssertEqual(CodeSigningInspector.csDebuggedBit, 0x1000_0000)
+        let result = CodeSigningResult(rawFlags: 0x1000_0001, csDebugged: true, errorCode: nil)
+        XCTAssertEqual(result.csDebuggedDisplay, "Set")
+        XCTAssertTrue(result.decodedFlags.contains("CS_DEBUGGED"))
+        XCTAssertTrue(result.decodedFlags.contains("CS_VALID"))
+        let unknown = CodeSigningResult(rawFlags: nil, csDebugged: nil, errorCode: 1)
+        XCTAssertEqual(unknown.csDebuggedDisplay, "UNKNOWN")
     }
 
-    func testDebuggerInspectorReturnsResult() {
-        let result = DebuggerInspector.inspect()
-        XCTAssertTrue(["Available", "Task valid, ports unreadable", "Unknown"].contains(result.display))
-    }
-
-    func testJITTestStatusRawValues() {
+    func testStatusRawValues() {
         XCTAssertEqual(JITTestStatus.pass.rawValue, "PASS")
         XCTAssertEqual(JITTestStatus.fail.rawValue, "FAIL")
         XCTAssertEqual(JITTestStatus.unknown.rawValue, "UNKNOWN")
@@ -31,44 +28,24 @@ final class JITInspectorTests: XCTestCase {
         XCTAssertEqual(JITTestStatus.notTested.rawValue, "NOT_TESTED")
     }
 
-    func testNativeJITAdapterHasExpectedProperties() {
-        let adapter = NativeJITAdapter()
-        XCTAssertEqual(adapter.adapterName, "NativeJITAdapter")
-        XCTAssertFalse(adapter.supportedPlatforms.isEmpty)
-        XCTAssertFalse(adapter.preconditions.isEmpty)
+    func testAdaptersStartNotTested() {
+        XCTAssertEqual(NativeJITAdapter().baseResult().dynamicExecution.status, .notTested)
+        XCTAssertEqual(LiveStoreJITAdapter().baseResult().dynamicExecution.status, .notTested)
     }
 
-    func testLiveStoreJITAdapterReturnsNotTested() {
-        let adapter = LiveStoreJITAdapter()
-        let result = adapter.run()
-        XCTAssertEqual(result.memoryAllocation.status, .notTested)
-        XCTAssertEqual(result.dynamicExecution.status, .notTested)
-        XCTAssertEqual(result.failureStage, "LiveStore 适配器未集成")
-    }
-
-    func testReportGeneration() {
-        let processInfo = ProcessInfoProvider.current()
-        let codeSigning = CodeSigningResult(rawFlags: 0, csDebugged: false, errorCode: nil)
-        let jitResult = NativeJITResult(
-            memoryAllocation: JITStageResult(stage: "Memory Allocation", status: .notSupported),
-            memoryWrite: JITStageResult(stage: "Memory Write", status: .notSupported),
-            protectionTransition: JITStageResult(stage: "Protection Transition", status: .notSupported),
-            instructionCacheSync: JITStageResult(stage: "Instruction Cache Sync", status: .notSupported),
-            dynamicExecution: JITStageResult(stage: "Dynamic Execution", status: .notSupported),
-            expectedReturnValue: 42,
-            actualReturnValue: nil,
-            systemErrorDomain: nil,
-            systemErrorCode: nil,
-            failureStage: "Memory Allocation"
-        )
+    func testReportJSONSnakeCase() throws {
         let report = TestReportGenerator.generate(
-            processInfo: processInfo,
-            codeSigning: codeSigning,
-            machDiagnostics: "Unknown",
-            attachmentHandshake: "Not Available",
-            jitResult: jitResult,
-            adapterName: "NativeJITAdapter"
-        )
-        XCTAssertNotNil(TestReportGenerator.jsonString(from: report))
+            snapshot: ProcessInfoProvider.current(),
+            codeSigning: CodeSigningResult(rawFlags: 0, csDebugged: false, errorCode: nil),
+            mach: MachDiagnosticsResult(kernReturn: 0, portCount: 0, validPortCount: 0, detail: ""),
+            combinedEvidence: "Not Detected",
+            nativeJIT: NativeJITAdapter().baseResult(),
+            liveStoreJIT: LiveStoreJITAdapter().baseResult())
+        let json = try XCTUnwrap(TestReportGenerator.jsonString(from: report))
+        XCTAssertTrue(json.contains("\"ios_version\""))
+        XCTAssertTrue(json.contains("\"cs_debugged\""))
+        XCTAssertTrue(json.contains("\"native_jit\""))
+        XCTAssertTrue(json.contains("\"livestore_jit\""))
+        XCTAssertTrue(json.contains("\"dynamic_execution\""))
     }
 }

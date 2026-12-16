@@ -1,79 +1,46 @@
 # JIT Inspector — JIT 检测
 
-独立、轻量、离线的 iOS 应用，用于检测当前应用自身是否具有调试附加证据，以及是否真正能够执行动态生成的机器代码。
-
-## 项目定位
+独立、轻量、离线的 iOS 应用，分别检测当前应用自身是否具有 debugger 附加证据，以及是否真正能够执行动态生成的机器代码。两项独立报告，互不替代。
 
 - **应用名：** JIT 检测
-- **目标系统：** iOS 17.5+
-- **技术栈：** SwiftUI + 少量 C/Darwin API
-- **目标设备：** ARM64 真机优先
-- **构建：** GitHub Actions (macOS runner) 生成 IPA
-- **仓库：** 公开
+- **Bundle ID：** `com.jitinspector.app`
+- **目标系统：** iOS 17.5+，ARM64 真机
+- **技术栈：** SwiftUI + 少量 C/Darwin API，无第三方依赖、无网络
 
-## 核心功能
+## 检测内容
 
-1. **Debugger Attach Evidence**：检查当前进程的代码签名 `CS_DEBUGGED` 标志，收集 Mach 诊断信息作为附加证据的补充。
-2. **JIT Execution**：验证当前进程是否真的能够执行运行时生成的 ARM64 机器码（分阶段：内存分配 → 写入 → 保护转换 → 指令缓存同步 → 动态执行 → 返回值验证）。
+1. **Debugger 附加证据**：`csops(getpid(), CS_OPS_STATUS)` 查 `CS_DEBUGGED`（0x10000000），显示原始 flags 与已知位解码；Mach 异常端口诊断只作补充证据。`CS_DEBUGGED` 只证明当前或曾经被调试，不等于 debugger 此刻仍连接；无附加握手时综合证据永不显示 Confirmed。
+2. **路径 A 独立 JIT**：mmap RW → 写 ARM64 测试代码（`mov x0, #42; ret`）→ mprotect RX → `vm_region_64` 核实当前保护真含 EXECUTE → 同步指令缓存 → 调用验返回值 42。TXM 设备上执行位会被剥掉，此时报 FAIL 且不跳转，不会崩溃。内存分配成功不等于 JIT 成功。
+3. **路径 B LiveStore / TXM JIT**：经 LiveStore 驻留脚本协议 `brk #0xf00d`（x16=1，prepare region）请附加端逐页写出 RX 区，本地 `vm_remap` 可写别名写入机器码，同步缓存后调用验 42。未附加（`CS_DEBUGGED` 未置位）时绝不发 brk，报 `NOT_TESTED`。
 
-两项检测独立报告，互不替代。
+结果状态只用 `PASS`、`FAIL`、`UNKNOWN`、`NOT_SUPPORTED`、`NOT_TESTED`；每阶段保留详情与错误码；可导出 snake_case JSON 报告（两条路径分别记录）。
 
-## 结果状态
+## 用法（真机）
 
-`PASS`、`FAIL`、`UNKNOWN`、`NOT_SUPPORTED`、`NOT_TESTED`
+1. 在 LiveStore 中侧载本 IPA。
+2. 未启用 JIT 时打开应用跑「完整诊断」：预期 `CS_DEBUGGED` Not Set、路径 A 在 TXM 设备 FAIL（execute stripped）不崩溃、路径 B `NOT_TESTED`。
+3. 在 LiveStore 对本应用启用 JIT 附加后，再打开应用跑路径 B：预期 `CS_DEBUGGED` Set、prepare 返回 RX 区、动态代码返回 42（PASS）。
+4. 需要留档时点「导出 JSON 报告」。
 
-## 构建说明
+## 构建
 
-### 本地构建
+推送到 `main` 或手动触发 GitHub Actions（macos-15）：未签名构建 iphoneos app，手工打包 `Payload/*.app` 为 IPA 上传 artifact（`JITInspector-ipa`），构建号为 Actions run number。IPA 未签名，需经 LiveStore 等侧载工具签名安装。
 
-1. 用 Xcode 15.0+ 打开 `JITInspector.xcodeproj`
-2. 选择真机目标（iOS 17.5+）
-3. 签名方式：Automatic
-4. Product → Archive 生成归档，然后导出 IPA
-
-### GitHub Actions 构建
-
-推送代码到 `main` 或 `master` 分支，或手动触发 `workflow_dispatch`，即可在 macOS runner 上自动构建 IPA。
-
-构建完成的 IPA 可从 GitHub Actions 的 **Artifacts** 页面下载（名为 `JITInspector-ipa`，保留 30 天）。
+本地构建：Xcode 15+ 打开 `JITInspector.xcodeproj`，选择真机目标运行。
 
 ## 项目结构
 
 ```
-JITInspector/
-├── App/
-│   ├── InspectorApp.swift        # SwiftUI 入口
-│   ├── ContentView.swift         # 主界面
-│   └── InspectorViewModel.swift  # 视图模型（编排检测逻辑）
-├── Core/
-│   ├── ProcessInfoProvider.swift # 进程信息（PID、Bundle ID 等）
-│   ├── CodeSigningInspector.swift # csops() 检查 CS_DEBUGGED
-│   └── DebuggerInspector.swift   # Mach 辅助诊断
-├── JIT/
-│   ├── JITTestProtocol.swift     # JIT 测试协议
-│   ├── NativeJITAdapter.swift    # 独立 JIT 执行测试
-│   └── LiveStoreJITAdapter.swift # LiveStore 兼容适配器（未集成）
-├── Diagnostics/
-│   └── DiagnosticLogger.swift    # 诊断日志 + JSON 报告
-├── Tests/
-│   └── JITInspectorTests.swift   # 单元测试
-├── JITInspector/
-│   └── Info.plist                # 应用配置
-├── JITInspector.xcodeproj/       # Xcode 项目
-├── .github/workflows/build-ipa.yml # GitHub Actions CI
-└── README.md
+App/          SwiftUI 入口、主界面、视图模型
+Core/         进程信息、csops 检测、Mach 诊断、C 桥（JITNative）
+JIT/          状态模型、路径 A 独立测试、路径 B LiveStore/TXM 测试
+Diagnostics/  日志与 JSON 报告
+Tests/        单元测试
+JITInspector/ Info.plist
 ```
 
-## 重要限制（遵循开发指南）
+## 限制
 
-- 不预设 macOS 的 `MAP_JIT` 在 iOS 侧载环境可用
-- 不假设 `pthread_jit_write_protect_np()` 是 iOS 通用接口
-- 不假设普通侧载应用可自行添加 entitlement 获得 JIT 权限
-- `CS_DEBUGGED` 不等于 debugger 实时连接
-- 内存分配成功不等于 JIT 成功
-- 不能将模拟器结果冒充真机结果
-- LiveStore 适配器当前未集成，返回 `NOT_TESTED`，等待项目维护者提供集成接口
-
-## 许可证
-
-MIT License
+- 只检测自身进程，不发起附加、不修改其他进程或系统设置。
+- 不预设 macOS `MAP_JIT` / `pthread_jit_write_protect_np()` 在 iOS 侧载环境可用；普通侧载应用无 dynamic-codesigning entitlement。
+- 模拟器结果（`NOT_SUPPORTED`）不能替代真机验收。

@@ -19,6 +19,7 @@
 		A1000013000000000000001 /* DiagnosticLogger.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000014000000000000001 /* DiagnosticLogger.swift */; };
 		A1000015000000000000001 /* JITInspectorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000016000000000000001 /* JITInspectorTests.swift */; };
 		A1000017000000000000001 /* XCTest.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A1000018000000000000001 /* XCTest.framework */; };
+		A100003800000000000001 /* JITNative.c in Sources */ = {isa = PBXBuildFile; fileRef = A100003900000000000001 /* JITNative.c */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -37,6 +38,9 @@
 		A1000019000000000000001 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		A100001A000000000000001 /* JITInspector.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = JITInspector.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A100001B000000000000001 /* JITInspectorTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = JITInspectorTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		A100003900000000000001 /* JITNative.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = JITNative.c; sourceTree = "<group>"; };
+		A100003A000000000000001 /* JITNative.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = JITNative.h; sourceTree = "<group>"; };
+		A100003B000000000000001 /* JITInspector-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "JITInspector-Bridging-Header.h"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -61,6 +65,10 @@
 		A100001E000000000000001 = {
 			isa = PBXGroup;
 			children = (
+				A1000022000000000000001 /* App */,
+				A1000023000000000000001 /* Core */,
+				A1000024000000000000001 /* JIT */,
+				A1000025000000000000001 /* Diagnostics */,
 				A100001F000000000000001 /* JITInspector */,
 				A1000020000000000000001 /* JITInspectorTests */,
 				A1000021000000000000001 /* Products */,
@@ -70,10 +78,6 @@
 		A100001F000000000000001 /* JITInspector */ = {
 			isa = PBXGroup;
 			children = (
-				A1000022000000000000001 /* App */,
-				A1000023000000000000001 /* Core */,
-				A1000024000000000000001 /* JIT */,
-				A1000025000000000000001 /* Diagnostics */,
 				A1000019000000000000001 /* Info.plist */,
 			);
 			path = JITInspector;
@@ -112,6 +116,9 @@
 				A1000008000000000000001 /* ProcessInfoProvider.swift */,
 				A100000A000000000000001 /* CodeSigningInspector.swift */,
 				A100000C000000000000001 /* DebuggerInspector.swift */,
+				A100003900000000000001 /* JITNative.c */,
+				A100003A000000000000001 /* JITNative.h */,
+				A100003B000000000000001 /* JITInspector-Bridging-Header.h */,
 			);
 			path = Core;
 			sourceTree = "<group>";
@@ -243,6 +250,7 @@
 				A100000F000000000000001 /* NativeJITAdapter.swift in Sources */,
 				A1000011000000000000001 /* LiveStoreJITAdapter.swift in Sources */,
 				A1000013000000000000001 /* DiagnosticLogger.swift in Sources */,
+				A100003800000000000001 /* JITNative.c in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -382,8 +390,6 @@
 		A1000034000000000000001 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = NO;
@@ -395,6 +401,7 @@
 				);
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.jitinspector.app;
+				SWIFT_OBJC_BRIDGING_HEADER = "Core/JITInspector-Bridging-Header.h";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
@@ -405,8 +412,6 @@
 		A1000035000000000000001 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = NO;
@@ -418,6 +423,7 @@
 				);
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.jitinspector.app;
+				SWIFT_OBJC_BRIDGING_HEADER = "Core/JITInspector-Bridging-Header.h";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
