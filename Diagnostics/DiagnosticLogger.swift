@@ -41,6 +41,7 @@ final class DiagnosticLogger {
 
 /// JSON 报告（指南第 6 节 snake_case，两条路径分别记录）。
 struct TestReport: Codable {
+    let device: DeviceSnapshot
     let timestamp: String
     let iosVersion: String
     let deviceArchitecture: String
@@ -74,6 +75,7 @@ struct TestReport: Codable {
     }
 
     enum CodingKeys: String, CodingKey {
+        case device
         case timestamp
         case iosVersion = "ios_version"
         case deviceArchitecture = "device_architecture"
@@ -95,13 +97,15 @@ struct TestReport: Codable {
 }
 
 enum TestReportGenerator {
-    static func generate(snapshot: ProcessSnapshot,
+    static func generate(device: DeviceSnapshot,
+                         snapshot: ProcessSnapshot,
                          codeSigning: CodeSigningResult,
                          mach: MachDiagnosticsResult,
                          combinedEvidence: String,
                          nativeJIT: JITPathResult,
                          debuggerJIT: JITPathResult) -> TestReport {
         TestReport(
+            device: device,
             timestamp: snapshot.timestamp,
             iosVersion: snapshot.iosVersion,
             deviceArchitecture: snapshot.architecture,
@@ -135,6 +139,7 @@ enum TestReportGenerator {
 extension TestReport {
     func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(device, forKey: .device)
         try container.encode(timestamp, forKey: .timestamp)
         try container.encode(iosVersion, forKey: .iosVersion)
         try container.encode(deviceArchitecture, forKey: .deviceArchitecture)

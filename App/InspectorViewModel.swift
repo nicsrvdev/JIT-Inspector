@@ -5,6 +5,8 @@ import SwiftUI
 /// 每次运行都重新采集，不缓存上次结果冒充本次。
 @MainActor
 final class InspectorViewModel: ObservableObject {
+    /// 冷启动自动获取的当前设备信息，界面首屏直接显示。
+    @Published var deviceInfo: DeviceSnapshot
     @Published var snapshot = ProcessInfoProvider.current()
     @Published var codeSigning: CodeSigningResult?
     @Published var machDiagnostics: MachDiagnosticsResult?
@@ -16,6 +18,21 @@ final class InspectorViewModel: ObservableObject {
     @Published var reportFileURL: URL?
     @Published var showingShareSheet = false
     @Published var logLines: [String] = []
+
+    init() {
+        deviceInfo = DeviceInfoProvider.current()
+        DiagnosticLogger.shared.info(
+            "设备信息已获取：\(deviceInfo.machineIdentifier) \(deviceInfo.systemName) \(deviceInfo.systemVersion) (\(deviceInfo.systemBuild))")
+        logLines = DiagnosticLogger.shared.recentLogs(limit: 30)
+    }
+
+    func refreshDeviceInfo() {
+        deviceInfo = DeviceInfoProvider.current()
+        snapshot = ProcessInfoProvider.current()
+        DiagnosticLogger.shared.info(
+            "设备信息已刷新：\(deviceInfo.machineIdentifier) \(deviceInfo.systemName) \(deviceInfo.systemVersion) (\(deviceInfo.systemBuild))")
+        refreshLogs()
+    }
 
     func runFullDiagnostic() {
         perform(native: true, debugger: true)
@@ -35,8 +52,10 @@ final class InspectorViewModel: ObservableObject {
 
     func exportReport() {
         guard !isRunning else { return }
+        deviceInfo = DeviceInfoProvider.current()
         snapshot = ProcessInfoProvider.current()
         let report = TestReportGenerator.generate(
+            device: deviceInfo,
             snapshot: snapshot,
             codeSigning: codeSigning ?? CodeSigningInspector.inspect(),
             mach: machDiagnostics ?? DebuggerInspector.inspect(),
@@ -106,6 +125,7 @@ final class InspectorViewModel: ObservableObject {
     }
 
     private func apply(_ evidence: Evidence) {
+        deviceInfo = DeviceInfoProvider.current()
         snapshot = evidence.snapshot
         codeSigning = evidence.signing
         machDiagnostics = evidence.mach

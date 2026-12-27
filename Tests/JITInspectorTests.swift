@@ -10,6 +10,18 @@ final class JITInspectorTests: XCTestCase {
         XCTAssertFalse(info.architecture.isEmpty)
     }
 
+    @MainActor
+    func testDeviceSnapshot() {
+        let device = DeviceInfoProvider.current()
+        XCTAssertFalse(device.deviceName.isEmpty)
+        XCTAssertFalse(device.model.isEmpty)
+        XCTAssertFalse(device.machineIdentifier.isEmpty)
+        XCTAssertFalse(device.systemName.isEmpty)
+        XCTAssertFalse(device.systemVersion.isEmpty)
+        XCTAssertFalse(device.collectedAt.isEmpty)
+        XCTAssertGreaterThan(device.processorCount, 0)
+    }
+
     func testCodeSigningConstants() {
         XCTAssertEqual(CodeSigningInspector.csDebuggedBit, 0x1000_0000)
         let result = CodeSigningResult(rawFlags: 0x1000_0001, csDebugged: true, errorCode: nil)
@@ -41,8 +53,10 @@ final class JITInspectorTests: XCTestCase {
         XCTAssertEqual(DebuggerJITAdapter().baseResult().dynamicExecution.status, .notTested)
     }
 
+    @MainActor
     func testReportJSONSnakeCase() throws {
         let report = TestReportGenerator.generate(
+            device: DeviceInfoProvider.current(),
             snapshot: ProcessInfoProvider.current(),
             codeSigning: CodeSigningResult(rawFlags: 0, csDebugged: false, errorCode: nil),
             mach: MachDiagnosticsResult(kernReturn: 0, portCount: 0, validPortCount: 0, detail: ""),
@@ -50,6 +64,9 @@ final class JITInspectorTests: XCTestCase {
             nativeJIT: NativeJITAdapter().baseResult(),
             debuggerJIT: DebuggerJITAdapter().baseResult())
         let json = try XCTUnwrap(TestReportGenerator.jsonString(from: report))
+        XCTAssertTrue(json.contains("\"device\""))
+        XCTAssertTrue(json.contains("\"machine_identifier\""))
+        XCTAssertTrue(json.contains("\"system_build\""))
         XCTAssertTrue(json.contains("\"ios_version\""))
         XCTAssertTrue(json.contains("\"cs_debugged\""))
         XCTAssertTrue(json.contains("\"native_jit\""))

@@ -6,6 +6,7 @@ struct ContentView: View {
     var body: some View {
         NavigationStack {
             List {
+                deviceSection
                 processSection
                 debuggerSection
                 pathSection(title: "路径 A：独立 JIT 测试",
@@ -26,6 +27,43 @@ struct ContentView: View {
                     ShareSheet(items: [url])
                 }
             }
+        }
+    }
+
+    // MARK: - 当前设备（冷启动自动获取）
+
+    private var deviceSection: some View {
+        let device = viewModel.deviceInfo
+        return Section {
+            row("设备名称", device.deviceName)
+            row("设备型号", device.localizedModel)
+            row("硬件标识", device.machineIdentifier)
+            row("系统", "\(device.systemName) \(device.systemVersion)")
+            row("系统构建号", device.systemBuild)
+            row("Darwin 版本", device.darwinVersion)
+            row("Vendor ID", device.vendorIdentifier)
+            row("设备类型", device.userInterfaceIdiom)
+            row("运行环境", device.isSimulator ? "模拟器" : "真机")
+            row("屏幕尺寸", device.screenSizePoints)
+            row("屏幕像素", device.screenSizePixels)
+            row("屏幕缩放", "\(device.screenScale)（原生 \(device.nativeScale)）")
+            row("最高刷新率", device.maximumFramesPerSecond > 0
+                ? "\(device.maximumFramesPerSecond) Hz" : "Unknown")
+            row("物理内存", device.physicalMemory)
+            row("处理器核心", "\(device.activeProcessorCount) / \(device.processorCount)")
+            row("总存储", device.totalStorage)
+            row("可用存储", device.availableStorage)
+            row("电池", "\(device.batteryLevel) · \(device.batteryState)")
+            row("低电量模式", device.lowPowerMode ? "开启" : "关闭")
+            row("热状态", device.thermalState)
+            row("语言", device.preferredLanguage)
+            row("地区", device.localeIdentifier)
+            row("时区", device.timeZone)
+            row("获取时间", device.collectedAt)
+        } header: {
+            Text("当前设备")
+        } footer: {
+            Text("冷启动自动获取，只读公开 API，不取序列号、UDID 等私有标识。设备名称为系统返回的名称。")
         }
     }
 
@@ -135,6 +173,7 @@ struct ContentView: View {
 
     private var actionsSection: some View {
         Section("操作") {
+            Button("刷新设备信息") { viewModel.refreshDeviceInfo() }
             Button("完整诊断") { viewModel.runFullDiagnostic() }
             Button("Debugger 诊断") { viewModel.runDebuggerDiagnostics() }
             Button("独立 JIT 测试（路径 A）") { viewModel.runNativeJITTest() }
@@ -169,6 +208,7 @@ struct ContentView: View {
             Text(value)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.trailing)
+                .textSelection(.enabled)
         }
     }
 }
