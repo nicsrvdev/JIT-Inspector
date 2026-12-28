@@ -9,7 +9,7 @@ struct AboutView: View {
                 VStack(spacing: 8) {
                     Image(systemName: "waveform.path.ecg")
                         .font(.system(size: 44))
-                        .foregroundStyle(.green)
+                        .foregroundStyle(Color(red: 0.04, green: 0.58, blue: 0.52))
                     Text("JIT 检测")
                         .font(.title2.bold())
                     Text("版本 \(snapshot.appVersion) (\(snapshot.buildNumber))")
