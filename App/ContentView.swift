@@ -128,8 +128,8 @@ private struct OverviewView: View {
             }
             HStack(spacing: 8) {
                 HeroChip(text: "CS_DEBUGGED \(viewModel.codeSigning?.csDebuggedDisplay ?? "NOT_TESTED")")
-                HeroChip(text: "路径 B \(overallStatus(viewModel.debuggerJIT).rawValue)")
-                HeroChip(text: "路径 A \(overallStatus(viewModel.nativeJIT).rawValue)")
+                HeroChip(text: "路径 B \(overallShortLabel(viewModel.debuggerJIT, isNative: false))")
+                HeroChip(text: "路径 A \(overallShortLabel(viewModel.nativeJIT, isNative: true))")
             }
             .padding(.top, 10)
         }
@@ -186,11 +186,11 @@ private struct OverviewView: View {
     private var pathCards: some View {
         HStack(alignment: .top, spacing: 12) {
             PathCard(kicker: "路径 A", title: "独立 JIT",
-                     detail: "TXM 剥掉执行位时预期 FAIL，不跳转不崩溃。",
-                     result: viewModel.nativeJIT)
+                     detail: "TXM 剥掉执行位时预期未通过，符合预期，不跳转不崩溃。",
+                     result: viewModel.nativeJIT, isNative: true)
             PathCard(kicker: "路径 B", title: "调试附加 JIT",
                      detail: "prepare-region 后真调用验返回值。",
-                     result: viewModel.debuggerJIT)
+                     result: viewModel.debuggerJIT, isNative: false)
         }
     }
 
@@ -300,8 +300,8 @@ private struct DiagnosticsView: View {
                         viewModel.runDebuggerDiagnostics()
                     }
                     SectionTitle(title: "路径 B · 调试附加 JIT",
-                                 trailing: overallStatus(viewModel.debuggerJIT).rawValue)
-                    PathTimeline(result: viewModel.debuggerJIT)
+                                 trailing: overallShortLabel(viewModel.debuggerJIT, isNative: false))
+                    PathTimeline(result: viewModel.debuggerJIT, isNative: false)
                     Text("先用支持 JIT 的调试附加工具对本应用启用 JIT，再打开本应用运行此测试。未附加时不发 brk，报 NOT_TESTED。")
                         .font(.footnote).foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -309,9 +309,9 @@ private struct DiagnosticsView: View {
                         viewModel.runDebuggerJITTest()
                     }
                     SectionTitle(title: "路径 A · 独立 JIT",
-                                 trailing: overallStatus(viewModel.nativeJIT).rawValue)
-                    PathTimeline(result: viewModel.nativeJIT)
-                    Text("mmap RW → mprotect RX，执行前核实 EXECUTE 真在。TXM 设备预期 FAIL（执行位被剥），不会崩溃。")
+                                 trailing: overallShortLabel(viewModel.nativeJIT, isNative: true))
+                    PathTimeline(result: viewModel.nativeJIT, isNative: true)
+                    Text("mmap RW → mprotect RX，执行前核实 EXECUTE 真在。TXM 设备预期未通过（执行位被剥），符合预期，不会崩溃。")
                         .font(.footnote).foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     RunButton(title: "运行路径 A", running: viewModel.isRunning) {
@@ -548,6 +548,7 @@ private struct PathCard: View {
     let title: String
     let detail: String
     let result: JITPathResult
+    let isNative: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
@@ -560,13 +561,13 @@ private struct PathCard: View {
             HStack(spacing: 5) {
                 ForEach(Array(stages(of: result).enumerated()), id: \.offset) { _, stage in
                     Capsule()
-                        .fill(statusColor(stage.1.status).opacity(
+                        .fill(stageColor(stage.1, name: stage.0, result: result, isNative: isNative).opacity(
                             stage.1.status == .notTested ? 0.25 : 1))
                         .frame(height: 6)
                 }
             }
             .padding(.vertical, 6)
-            Pill(text: pillText, color: statusColor(overallStatus(result)))
+            Pill(text: pillText, color: overallColor(result, isNative: isNative))
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -574,16 +575,13 @@ private struct PathCard: View {
     }
 
     private var pillText: String {
-        let status = overallStatus(result)
-        if status == .pass, let actual = result.actualReturnValue {
-            return "PASS · \(actual)"
-        }
-        return status.rawValue
+        overallLabel(result, isNative: isNative)
     }
 }
 
 private struct PathTimeline: View {
     let result: JITPathResult
+    let isNative: Bool
 
     var body: some View {
         Card {
@@ -591,9 +589,9 @@ private struct PathTimeline: View {
                 HStack(alignment: .top, spacing: 12) {
                     Image(systemName: stageIcon(stage.1.status))
                         .font(.caption.bold())
-                        .foregroundStyle(statusColor(stage.1.status))
+                        .foregroundStyle(stageColor(stage.1, name: stage.0, result: result, isNative: isNative))
                         .frame(width: 28, height: 28)
-                        .background(statusColor(stage.1.status).opacity(0.14), in: Circle())
+                        .background(stageColor(stage.1, name: stage.0, result: result, isNative: isNative).opacity(0.14), in: Circle())
                     VStack(alignment: .leading, spacing: 2) {
                         Text(stage.0).font(.subheadline.bold())
                         if let detail = stage.1.detail {
@@ -605,8 +603,8 @@ private struct PathTimeline: View {
                         }
                     }
                     Spacer()
-                    Pill(text: stage.1.status.rawValue,
-                         color: statusColor(stage.1.status))
+                    Pill(text: stageLabel(stage.1, name: stage.0, result: result, isNative: isNative),
+                         color: stageColor(stage.1, name: stage.0, result: result, isNative: isNative))
                 }
                 .padding(.vertical, 9)
                 if index < stages(of: result).count - 1 { Divider() }
@@ -675,4 +673,65 @@ private func statusColor(_ status: JITTestStatus) -> Color {
     case .unknown, .notSupported: return .orange
     case .notTested: return .secondary
     }
+}
+
+// 路径 A 在 TXM 设备上执行位被剥是预期结果，显示「未通过·符合预期」并用橙色，
+// 不与真异常的红色混淆；路径 B 通过显示「符合预期」。JSON 报告仍保留 PASS/FAIL 原值。
+private func isExpectedNativeFailure(_ result: JITPathResult, isNative: Bool) -> Bool {
+    isNative
+        && result.failureStage == "protection_transition"
+        && result.protectionTransition.status == .fail
+        && (result.protectionTransition.detail?.contains("execute stripped") ?? false)
+}
+
+private func overallShortLabel(_ result: JITPathResult, isNative: Bool) -> String {
+    if isExpectedNativeFailure(result, isNative: isNative) { return "未通过" }
+    switch overallStatus(result) {
+    case .pass: return isNative ? "通过" : "符合预期"
+    case .fail: return "未通过"
+    case .unknown: return "未知"
+    case .notSupported: return "不支持"
+    case .notTested: return "未测试"
+    }
+}
+
+private func overallLabel(_ result: JITPathResult, isNative: Bool) -> String {
+    if isExpectedNativeFailure(result, isNative: isNative) { return "未通过·符合预期" }
+    let status = overallStatus(result)
+    if status == .pass, let actual = result.actualReturnValue {
+        return "\(overallShortLabel(result, isNative: isNative)) · \(actual)"
+    }
+    return overallShortLabel(result, isNative: isNative)
+}
+
+private func overallColor(_ result: JITPathResult, isNative: Bool) -> Color {
+    if isExpectedNativeFailure(result, isNative: isNative) { return .orange }
+    return statusColor(overallStatus(result))
+}
+
+private func isExpectedStage(_ stage: JITStageResult, name: String,
+                             result: JITPathResult, isNative: Bool) -> Bool {
+    name == "保护转换" && isExpectedNativeFailure(result, isNative: isNative)
+}
+
+private func stageLabel(_ stage: JITStageResult, name: String,
+                        result: JITPathResult, isNative: Bool) -> String {
+    if isExpectedStage(stage, name: name, result: result, isNative: isNative) {
+        return "未通过·符合预期"
+    }
+    switch stage.status {
+    case .pass: return "通过"
+    case .fail: return "未通过"
+    case .unknown: return "未知"
+    case .notSupported: return "不支持"
+    case .notTested: return "未测试"
+    }
+}
+
+private func stageColor(_ stage: JITStageResult, name: String,
+                        result: JITPathResult, isNative: Bool) -> Color {
+    if isExpectedStage(stage, name: name, result: result, isNative: isNative) {
+        return .orange
+    }
+    return statusColor(stage.status)
 }
